@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class HttpVersionParsingTest {
 
@@ -117,6 +118,51 @@ public class HttpVersionParsingTest {
                 HttpVersion.valueOf("HT TP/1.1");
             }
         });
+    }
+
+    @Test
+    void testLeadingNulInValueOfIsRejected() {
+        assertValueOfRejected((char) 0x00 + "HTTP/1.1");
+    }
+
+    @Test
+    void testTrailingNulInValueOfIsRejected() {
+        assertValueOfRejected("HTTP/1.1" + (char) 0x00);
+    }
+
+    @Test
+    void testLeadingControlCharInValueOfIsRejected() {
+        // CR, LF, VT and FF must all be rejected in the version token.
+        for (int control : new int[] {0x0D, 0x0A, 0x0B, 0x0C}) {
+            assertValueOfRejected((char) control + "HTTP/1.1");
+        }
+    }
+
+    @Test
+    void testLeadingSpaceInValueOfIsRejected() {
+        // A leading space in the version token must be rejected.
+        assertValueOfRejected(" HTTP/1.1");
+    }
+
+    @Test
+    void testLeadingNulInCustomVersionIsRejected() {
+        assertValueOfRejected((char) 0x00 + "ICAP/1.0");
+    }
+
+    @Test
+    void testValidVersionsResolveCorrectly() {
+        assertSame(HttpVersion.HTTP_1_1, HttpVersion.valueOf("HTTP/1.1"));
+        assertSame(HttpVersion.HTTP_1_0, HttpVersion.valueOf("HTTP/1.0"));
+        assertEquals("ICAP", HttpVersion.valueOf("icap/1.0").protocolName());
+    }
+
+    private static void assertValueOfRejected(String text) {
+        try {
+            HttpVersion.valueOf(text);
+            fail("Expected IllegalArgumentException for " + text);
+        } catch (IllegalArgumentException expected) {
+            // expected
+        }
     }
 
     @ParameterizedTest
